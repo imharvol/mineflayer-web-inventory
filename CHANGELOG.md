@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] — 2026-12-08
+
+### Security
+
+- Refreshed the production lockfile to pull in patched `engine.io`,
+  `engine.io-parser`, `socket.io-adapter` and `ws` releases, clearing the
+  remaining high-severity advisories from `npm audit --omit=dev`
+  (GHSA-v775-f652-7rv6, GHSA-c8pq-854x-25q2, GHSA-37g9-w4hg-h9qr). No declared
+  dependency ranges or public API changed.
+
+### Changed
+
+- Weekly dependency refreshes for the server toolchain and the client build:
+  Biome 2.6, Vitest 5.1, Vite 8.4, Svelte 5.60, the Svelte Vite plugin 7.3,
+  and refreshed `@types/node` / `minecraft-data` snapshot. No runtime behaviour
+  change.
+
 ## [2.2.0] — 2026-10-17
 
 ### Added
