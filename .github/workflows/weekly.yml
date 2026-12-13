@@ -25,15 +25,7 @@ jobs:
 
       - name: Resolve the version matrix with a JDK per version
         id: list
-        run: |
-          node -e '
-            const { testedVersions } = require("mineflayer/lib/version");
-            const matrix = testedVersions.map((version) => ({
-              version,
-              java: Number.parseInt(version, 10) >= 26 ? "25" : "21"
-            }));
-            console.log("matrix=" + JSON.stringify(matrix));
-          ' >> "$GITHUB_OUTPUT"
+        run: node test/e2e/versions.mjs all >> "$GITHUB_OUTPUT"
 
   e2e:
     name: E2E (Minecraft ${{ matrix.version }})

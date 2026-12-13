@@ -72,22 +72,26 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev
 
-      - name: Setup Java 25
+      - name: Resolve the newest supported Minecraft version
+        id: minecraft
+        run: node test/e2e/versions.mjs latest >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java ${{ steps.minecraft.outputs.java }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: ${{ steps.minecraft.outputs.java }}
 
       - name: Cache the latest Minecraft server jar
         uses: actions/cache@v6
         with:
           path: test/server
-          key: minecraft-server-26.1
+          key: minecraft-server-${{ steps.minecraft.outputs.version }}
 
       - name: E2E against the latest Minecraft
         run: npm run test:e2e
         env:
-          TEST_MC_VERSION: '26.1'
+          TEST_MC_VERSION: ${{ steps.minecraft.outputs.version }}
 
   publish:
     name: Publish to npm

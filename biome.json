@@ -49,6 +49,7 @@
         "src/logger.ts",
         "test/browser/harness.ts",
         "test/fixtures/capture.ts",
+        "test/e2e/versions.mjs",
         "test/compat/fixtures/**",
         "example.mjs"
       ],

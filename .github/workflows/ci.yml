@@ -51,30 +51,36 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev
 
+  versions:
+    name: Resolve E2E versions
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The behavior boundaries stay pinned so the matrix only grows when a
+      # new code path appears; the newest supported version follows mineflayer.
+      - name: Build the boundary matrix plus the newest supported version
+        id: list
+        run: node test/e2e/versions.mjs boundaries >> "$GITHUB_OUTPUT"
+
   e2e:
     name: E2E (Minecraft ${{ matrix.version }})
+    needs: versions
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # One version per behavior boundary: oldest supported, last legacy
-      # names/textures, item flattening, modern named windows, {Damage}
-      # durability, item components, latest release.
       matrix:
-        include:
-          - version: '1.8.8'
-            java: '21'
-          - version: '1.12.2'
-            java: '21'
-          - version: '1.13.2'
-            java: '21'
-          - version: '1.18.2'
-            java: '21'
-          - version: '1.19.4'
-            java: '21'
-          - version: '1.20.6'
-            java: '21'
-          - version: '26.1'
-            java: '25'
+        include: ${{ fromJson(needs.versions.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
 

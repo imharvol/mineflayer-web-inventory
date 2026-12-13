@@ -34,6 +34,12 @@ Minecraft server, so most work needs no Minecraft and no network:
 | `npm run test:browser:headed` | The same smoke test with a visible browser (overrides the config's headless setting) | same, plus a display |
 | `npm run test:e2e` | Real Minecraft server + real bot + real sockets (`TEST_MC_VERSION=1.8.8`, default `1.21.4`) | Java, downloads/caches server jars in `test/server/` |
 
+The E2E matrix is resolved by `test/e2e/versions.mjs`, which also maps each version to the JDK
+it needs: `ci.yml` runs the behavior-boundary versions plus whatever `mineflayer` reports as its
+newest supported version, `weekly.yml` runs every version mineflayer supports, and `canary.yml`
+polls npm daily to test any version or release our lockfile has not adopted yet, keeping one
+issue open while it fails.
+
 Client development without a Minecraft server:
 
 ```sh

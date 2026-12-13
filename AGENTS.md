@@ -48,9 +48,12 @@ Before finishing any task run `npm run lint && npm run typecheck && npm test`, p
 layer-specific suites when you touch their areas. Fixtures regenerate with
 `npx tsx test/fixtures/capture.ts`.
 
-CI shape: PRs run a 7-version E2E subset plus lint/types/tests/browser/compat/audit
-(`.github/workflows/ci.yml`); the full mineflayer-tested list runs weekly and on demand
-(`.github/workflows/weekly.yml`). Releases publish from the manually dispatched
+CI shape: PRs run the behavior-boundary E2E subset plus the newest version mineflayer supports,
+alongside lint/types/tests/browser/compat/audit (`.github/workflows/ci.yml`); the full
+mineflayer-tested list runs weekly and on demand (`.github/workflows/weekly.yml`); a daily
+canary (`.github/workflows/canary.yml`) tests versions and releases our lockfile has not adopted
+yet, keeping one issue open while it fails. `test/e2e/versions.mjs` is the single source for the
+matrix and its JDK mapping. Releases publish from the manually dispatched
 `.github/workflows/release.yml` (npm trusted publishing, no tokens); see
 [CONTRIBUTING.md](./CONTRIBUTING.md#releasing).
 

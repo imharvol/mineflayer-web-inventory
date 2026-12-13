@@ -1,0 +1,140 @@
+name: Upstream canary
+
+on:
+  schedule:
+    # mineflayer gains Minecraft versions in minor releases, and its data
+    # packages move inside our caret ranges without us releasing anything.
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    name: Detect upstream changes
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      reason: ${{ steps.select.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Snapshot the versions our lockfile supports
+        run: node test/e2e/versions.mjs snapshot > "$RUNNER_TEMP/baseline.json"
+
+      - name: Move the dependencies inside their declared ranges
+        run: |
+          npm update --no-package-lock --no-audit --no-fund mineflayer minecraft-data minecraft-assets
+
+      - name: Select the versions to test
+        id: select
+        run: node test/e2e/versions.mjs canary --baseline "$RUNNER_TEMP/baseline.json" | tee -a "$GITHUB_OUTPUT"
+
+  e2e:
+    name: Canary E2E (Minecraft ${{ matrix.version }})
+    needs: detect
+    if: needs.detect.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.detect.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Setup Java ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Move the dependencies inside their declared ranges
+        run: |
+          npm update --no-package-lock --no-audit --no-fund mineflayer minecraft-data minecraft-assets
+
+      - name: Cache Minecraft server jars
+        uses: actions/cache@v6
+        with:
+          path: test/server
+          key: minecraft-server-${{ matrix.version }}
+
+      - name: Run E2E tests
+        run: npm run test:e2e
+        env:
+          TEST_MC_VERSION: ${{ matrix.version }}
+
+  report:
+    name: Report canary outcome
+    needs: [detect, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Write the run summary
+        env:
+          DECISION: ${{ needs.detect.outputs.reason }}
+          VERSIONS: ${{ needs.detect.outputs.matrix }}
+          DETECT: ${{ needs.detect.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          {
+            echo "### Upstream canary"
+            echo ""
+            echo "- decision: \`${DECISION:-unknown}\`"
+            echo "- versions: \`${VERSIONS:-unknown}\`"
+            echo "- jobs: detect=${DETECT}, e2e=${E2E}"
+            echo "- run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: File or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DECISION: ${{ needs.detect.outputs.reason }}
+          VERSIONS: ${{ needs.detect.outputs.matrix }}
+          DETECT: ${{ needs.detect.result }}
+          E2E: ${{ needs.e2e.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title='Upstream canary is failing'
+          existing="$(gh issue list --state open --limit 200 --json number,title \
+            --jq "[.[] | select(.title == \"$title\")] | first | .number // empty")"
+
+          if [ "$DETECT" = 'failure' ] || [ "$E2E" = 'failure' ]; then
+            body="$(mktemp)"
+            {
+              printf 'The daily canary failed against upstream packages our lockfile has not adopted yet.\n\n'
+              printf -- '- decision: `%s`\n' "${DECISION:-unknown}"
+              printf -- '- tested: `%s`\n' "${VERSIONS:-unknown}"
+              printf -- '- run: %s\n\n' "$RUN_URL"
+              printf 'A failure on a version mineflayer already supported is a real regression. '
+              printf 'A failure while upstream is ahead of us is the expected signal until the bump lands.\n'
+            } > "$body"
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body-file "$body"
+            else
+              gh issue create --title "$title" --body-file "$body"
+            fi
+          elif [ -n "$existing" ] && [ "$DETECT" = 'success' ] && [ "$E2E" != 'cancelled' ]; then
+            gh issue comment "$existing" --body "The canary is green again: $RUN_URL"
+            gh issue close "$existing"
+          fi
