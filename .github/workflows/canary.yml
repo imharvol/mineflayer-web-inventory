@@ -108,6 +108,8 @@ jobs:
       - name: File or close the tracking issue
         env:
           GH_TOKEN: ${{ github.token }}
+          # gh needs a repo context; this job runs without a checkout.
+          GH_REPO: ${{ github.repository }}
           DECISION: ${{ needs.detect.outputs.reason }}
           VERSIONS: ${{ needs.detect.outputs.matrix }}
           DETECT: ${{ needs.detect.result }}
