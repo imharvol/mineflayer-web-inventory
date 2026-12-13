@@ -39,8 +39,7 @@ export interface TrackerBot {
 }
 
 export type TrackerMessage =
-  | { kind: 'window'; message: WindowMessage }
-  | { kind: 'update'; message: WindowUpdateMessage }
+  { kind: 'window'; message: WindowMessage } | { kind: 'update'; message: WindowUpdateMessage }
 
 export interface WindowTracker {
   /** Latest full window; rebuilt from live bot state, safe to read at any time. */
